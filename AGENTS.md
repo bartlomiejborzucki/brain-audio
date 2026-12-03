@@ -97,5 +97,6 @@ test/                   vitest tests + tiny audio fixtures (generated with ffmpe
 
 - Default branch: **master**. CI (`.github/workflows/ci.yml`) and the image build
   (`.github/workflows/docker.yml`, GHCR, `linux/amd64` by default) run on pushes to `master` and `v*` tags.
-- The repository uses the SHA-256 object format.
+- The repository uses the SHA-256 object format. `actions/checkout` cannot fetch it (it initialises a
+  SHA-1 repo), so workflows use a manual "Checkout (SHA-256 repository)" step — keep it in new workflows.
 - Commit or push only when the user asks.
