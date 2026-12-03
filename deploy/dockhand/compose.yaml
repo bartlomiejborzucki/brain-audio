@@ -1,0 +1,30 @@
+# Brain Audio — stack for Dockhand ("Stacks → From Git").
+#
+# Dockhand clones this repository into its own stack directory, so every volume below
+# must be an ABSOLUTE path on the Docker host. Set the variables in Dockhand's
+# environment-variables editor (mark ADMIN_PASSWORD as a secret). See deploy/dockhand/.env.example.
+services:
+  brain-audio:
+    image: ghcr.io/bartlomiejborzucki/brain-audio:${IMAGE_TAG:-latest}
+    container_name: brain-audio
+    restart: unless-stopped
+    init: true
+    # UID:GID allowed to write CONFIG_PATH and CACHE_PATH (Synology: `id <user>`, usually 1026:100).
+    user: "${PUID:-1026}:${PGID:-100}"
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SCAN_INTERVAL_MIN: ${SCAN_INTERVAL_MIN:-60}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+    volumes:
+      # Music root with sub-directories, read-only.
+      - ${MUSIC_PATH:?Set MUSIC_PATH to the absolute host path of your music}:/music:ro
+      # Database, uploaded backgrounds and daily backups — back this directory up.
+      - ${CONFIG_PATH:?Set CONFIG_PATH to an absolute host path}:/config
+      # Cover cache (disposable).
+      - ${CACHE_PATH:?Set CACHE_PATH to an absolute host path}:/cache

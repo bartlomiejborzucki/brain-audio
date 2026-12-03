@@ -66,6 +66,7 @@ web/src/
   views/, components/   Home (group tabs + list tiles), PlayerView, SidePanel, TrackDetails…
   admin/                admin panel, lazy-loaded chunk
 test/                   vitest tests + tiny audio fixtures (generated with ffmpeg)
+deploy/dockhand/        compose.yaml + .env.example for Dockhand "From Git" deployments (GHCR image)
 ```
 
 ## Conventions and gotchas
@@ -99,4 +100,8 @@ test/                   vitest tests + tiny audio fixtures (generated with ffmpe
   (`.github/workflows/docker.yml`, GHCR, `linux/amd64` by default) run on pushes to `master` and `v*` tags.
 - The repository uses the SHA-256 object format. `actions/checkout` cannot fetch it (it initialises a
   SHA-1 repo), so workflows use a manual "Checkout (SHA-256 repository)" step — keep it in new workflows.
+- `docker.yml` ends with an optional "Trigger Dockhand redeploy" step (HMAC-signed POST, GitHub
+  `X-Hub-Signature-256` format) driven by the `DOCKHAND_WEBHOOK_URL` / `DOCKHAND_WEBHOOK_SECRET` secrets.
+- Keep `.gitignore` patterns for root-level dirs anchored (`/music/`, `/data/`): an unanchored `music/`
+  once excluded `test/fixtures/music` and broke CI.
 - Commit or push only when the user asks.

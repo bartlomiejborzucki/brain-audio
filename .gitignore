@@ -4,8 +4,8 @@ dist/
 coverage/
 
 # Runtime data (database, uploads, backups, cover cache) and local music
-data/
-music/
+/data/
+/music/
 
 # Local environment & secrets
 .env
@@ -14,7 +14,7 @@ music/
 .claude/settings.local.json
 
 # Reference screenshots / scratch material
-screeny/
+/screeny/
 *.log
 /test/.tmp/
 

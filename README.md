@@ -59,6 +59,10 @@ Aplikacja: <http://localhost:3000>. Pierwszy administrator powstaje z `ADMIN_USE
 | `/config` | `db/brain-audio.sqlite` (baza), `uploads/` (tła), `backups/` (codzienne kopie) | **tak** |
 | `/cache` | cache okładek | nie (odtwarzalny) |
 
+Przykładowe pliki compose: [`docker-compose.yml`](docker-compose.yml) (budowanie lokalne),
+[`docker-compose.synology.yml`](docker-compose.synology.yml) (Synology Container Manager),
+[`deploy/dockhand/compose.yaml`](deploy/dockhand/compose.yaml) (Dockhand, wdrożenie z Gita).
+
 ### Zmienne środowiskowe
 
 | Zmienna | Domyślnie | Opis |
@@ -87,6 +91,52 @@ Aplikacja: <http://localhost:3000>. Pierwszy administrator powstaje z `ADMIN_USE
 
 Obraz budowany jest domyślnie dla `linux/amd64` (Synology z procesorem Intel/AMD). Dla modeli ARM
 ustaw w repozytorium zmienną `DOCKER_PLATFORMS=linux/amd64,linux/arm64`.
+
+## Dockhand (wdrożenie z repozytorium Git)
+
+[Dockhand](https://github.com/Finsys/dockhand) potrafi wdrożyć stack prosto z tego repozytorium
+i aktualizować go automatycznie. Gotowy plik: [`deploy/dockhand/compose.yaml`](deploy/dockhand/compose.yaml)
+(używa obrazu z GHCR, nic nie buduje na serwerze), zmienne: [`deploy/dockhand/.env.example`](deploy/dockhand/.env.example).
+
+1. Na hoście Dockera utwórz katalogi na dane i nadaj je użytkownikowi z `PUID:PGID`, np.:
+
+   ```bash
+   mkdir -p /volume1/docker/brain-audio/config /volume1/docker/brain-audio/cache
+   ```
+
+2. W Dockhand: **Stacks → From Git** (PL: *Stacki → Z Gita*) i wypełnij formularz *Deploy from Git*:
+
+   | Pole (EN / PL) | Wartość |
+   |---|---|
+   | Repository URL / Adres repozytorium | `https://github.com/bartlomiejborzucki/brain-audio.git` |
+   | Branch / Gałąź | `master` |
+   | Credential / Dane dostępowe | brak (repozytorium publiczne) |
+   | Stack name / Nazwa stacka | `brain-audio` |
+   | Compose file path / Ścieżka pliku compose | `deploy/dockhand/compose.yaml` |
+   | Re-pull images / Pobierz obrazy ponownie | ✔ — zawsze pobiera najnowszy obraz `latest` |
+   | Enable scheduled sync / Włącz synchronizację zaplanowaną | opcjonalnie ✔ — Dockhand sam sprawdza repozytorium |
+
+3. W edytorze zmiennych środowiskowych (po prawej) wklej zawartość `.env.example` i popraw wartości.
+   `MUSIC_PATH`, `CONFIG_PATH`, `CACHE_PATH` muszą być **bezwzględnymi ścieżkami na hoście** — Dockhand
+   klonuje repozytorium do własnego katalogu, więc ścieżki względne wskazywałyby nie tam, gdzie trzeba.
+   `ADMIN_PASSWORD` oznacz jako sekret (trafi do bazy Dockhand, nie do pliku). Zmienne z edytora mają
+   najwyższy priorytet.
+4. Zaznacz **Deploy now / Wdróż teraz** i kliknij **Create / Utwórz**. Aplikacja wstanie na porcie `PORT`
+   (domyślnie 3000).
+
+### Automatyczna aktualizacja po nowym obrazie
+
+Obraz w GHCR powstaje kilka minut *po* pushu, więc zwykły webhook GitHuba odpaliłby wdrożenie za wcześnie.
+Zamiast tego workflow `Docker image` sam wywołuje webhook Dockhand po wypchnięciu obrazu:
+
+1. W ustawieniach stacka w Dockhand: **Enable webhook / Włącz webhook**, ustaw **Webhook secret**,
+   zapisz i skopiuj **Webhook URL** (pojawia się po utworzeniu stacka).
+2. W GitHub: *Settings → Secrets and variables → Actions* dodaj sekrety `DOCKHAND_WEBHOOK_URL`
+   i `DOCKHAND_WEBHOOK_SECRET`. Dockhand musi być osiągalny z internetu (np. przez reverse proxy);
+   bez tych sekretów krok jest po prostu pomijany.
+
+Każdy push na `master` → testy → obraz w GHCR → Dockhand pobiera nowy commit i obraz → restart kontenera.
+Bez webhooka wystarczy *scheduled sync* albo ręczne **Sync from Git / Synchronizuj z Gita**.
 
 ## Kopie zapasowe
 
