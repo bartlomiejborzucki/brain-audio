@@ -97,11 +97,13 @@ deploy/dockhand/        compose.yaml + .env.example for Dockhand "From Git" depl
 ## Git
 
 - Default branch: **master**. CI (`.github/workflows/ci.yml`) and the image build
-  (`.github/workflows/docker.yml`, GHCR, `linux/amd64` by default) run on pushes to `master` and `v*` tags.
+  (`.github/workflows/docker.yml`, GHCR, `linux/amd64` by default) run on pushes to `master`; the image
+  build also runs on `v*` tags.
 - The repository uses the SHA-256 object format. `actions/checkout` cannot fetch it (it initialises a
   SHA-1 repo), so workflows use a manual "Checkout (SHA-256 repository)" step — keep it in new workflows.
-- `docker.yml` ends with an optional "Trigger Dockhand redeploy" step (HMAC-signed POST, GitHub
-  `X-Hub-Signature-256` format) driven by the `DOCKHAND_WEBHOOK_URL` / `DOCKHAND_WEBHOOK_SECRET` secrets.
+- `docker.yml` also runs weekly (Monday 03:00 UTC) with `pull: true` and no layer cache, so the image
+  picks up base-image and Alpine security fixes even without commits. Deployments are updated by hand
+  in Dockhand (re-pull `latest`); there is no deploy webhook.
 - Keep `.gitignore` patterns for root-level dirs anchored (`/music/`, `/data/`): an unanchored `music/`
   once excluded `test/fixtures/music` and broke CI.
 - Commit or push only when the user asks.

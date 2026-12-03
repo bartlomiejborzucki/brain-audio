@@ -79,7 +79,9 @@ Przykładowe pliki compose: [`docker-compose.yml`](docker-compose.yml) (budowani
 ## Synology
 
 1. Obraz budowany jest automatycznie przez GitHub Actions i publikowany w GHCR
-   (`ghcr.io/<owner>/brain-audio:latest` po każdym pushu na `master`, tagi wersji z `v*`). Dla prywatnego repozytorium
+   (`ghcr.io/<owner>/brain-audio:latest` po każdym pushu na `master`, tagi wersji z `v*`). Dodatkowo co tydzień
+   (poniedziałek 03:00 UTC) obraz jest budowany od zera na świeżym `node:24-alpine` z aktualizacjami
+   bezpieczeństwa Alpine — wystarczy wtedy pobrać nowy `latest`. Dla prywatnego repozytorium
    zaloguj NAS do GHCR tokenem z uprawnieniem `read:packages`
    albo ustaw pakiet jako publiczny.
 2. Utwórz katalogi `/volume1/docker/brain-audio/config` i `.../cache` (właściciel: użytkownik,
@@ -95,7 +97,7 @@ ustaw w repozytorium zmienną `DOCKER_PLATFORMS=linux/amd64,linux/arm64`.
 ## Dockhand (wdrożenie z repozytorium Git)
 
 [Dockhand](https://github.com/Finsys/dockhand) potrafi wdrożyć stack prosto z tego repozytorium
-i aktualizować go automatycznie. Gotowy plik: [`deploy/dockhand/compose.yaml`](deploy/dockhand/compose.yaml)
+Gotowy plik: [`deploy/dockhand/compose.yaml`](deploy/dockhand/compose.yaml)
 (używa obrazu z GHCR, nic nie buduje na serwerze), zmienne: [`deploy/dockhand/.env.example`](deploy/dockhand/.env.example).
 
 1. Na hoście Dockera utwórz katalogi na dane i nadaj je użytkownikowi z `PUID:PGID`, np.:
@@ -124,19 +126,8 @@ i aktualizować go automatycznie. Gotowy plik: [`deploy/dockhand/compose.yaml`](
 4. Zaznacz **Deploy now / Wdróż teraz** i kliknij **Create / Utwórz**. Aplikacja wstanie na porcie `PORT`
    (domyślnie 3000).
 
-### Automatyczna aktualizacja po nowym obrazie
-
-Obraz w GHCR powstaje kilka minut *po* pushu, więc zwykły webhook GitHuba odpaliłby wdrożenie za wcześnie.
-Zamiast tego workflow `Docker image` sam wywołuje webhook Dockhand po wypchnięciu obrazu:
-
-1. W ustawieniach stacka w Dockhand: **Enable webhook / Włącz webhook**, ustaw **Webhook secret**,
-   zapisz i skopiuj **Webhook URL** (pojawia się po utworzeniu stacka).
-2. W GitHub: *Settings → Secrets and variables → Actions* dodaj sekrety `DOCKHAND_WEBHOOK_URL`
-   i `DOCKHAND_WEBHOOK_SECRET`. Dockhand musi być osiągalny z internetu (np. przez reverse proxy);
-   bez tych sekretów krok jest po prostu pomijany.
-
-Każdy push na `master` → testy → obraz w GHCR → Dockhand pobiera nowy commit i obraz → restart kontenera.
-Bez webhooka wystarczy *scheduled sync* albo ręczne **Sync from Git / Synchronizuj z Gita**.
+**Aktualizacja:** ręcznie z GUI Dockhand — ponowne wdrożenie stacka z zaznaczonym *Re-pull images*
+pobiera najnowszy obraz `latest` i restartuje kontener. Baza i ustawienia zostają w `CONFIG_PATH`.
 
 ## Kopie zapasowe
 

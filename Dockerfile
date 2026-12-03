@@ -20,7 +20,7 @@ LABEL org.opencontainers.image.title="Brain Audio" \
       org.opencontainers.image.description="Self-hosted lossless music player: groups, playlists, ratings, tags, PWA" \
       org.opencontainers.image.licenses="Apache-2.0"
 
-RUN apk add --no-cache tzdata
+RUN apk upgrade --no-cache && apk add --no-cache tzdata
 
 ENV NODE_ENV=production \
     PORT=3000 \
