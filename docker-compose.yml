@@ -1,0 +1,29 @@
+# Lokalne uruchomienie / budowanie obrazu: `docker compose up -d --build`
+# Na Synology użyj docker-compose.synology.yml (gotowy obraz z GHCR).
+services:
+  brain-audio:
+    build: .
+    image: brain-audio:local
+    container_name: brain-audio
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      TZ: ${TZ:-Europe/Warsaw}
+      # Pierwszy administrator — tworzony tylko, gdy baza nie ma jeszcze użytkowników.
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SCAN_INTERVAL_MIN: ${SCAN_INTERVAL_MIN:-60}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+    volumes:
+      # Katalog główny z muzyką (z podkatalogami). Tylko do odczytu — aplikacja nigdy nie zmienia plików.
+      - ${MUSIC_PATH:-./music}:/music:ro
+      # Kolejne katalogi można podpiąć jako podkatalogi /music, np.:
+      # - /mnt/dysk2/koncerty:/music/Koncerty:ro
+      # Baza SQLite, wgrane tła i kopie zapasowe — TEN katalog backupuj.
+      - ${CONFIG_PATH:-./data/config}:/config
+      # Cache okładek (można usunąć w każdej chwili).
+      - ${CACHE_PATH:-./data/cache}:/cache

@@ -1,0 +1,27 @@
+# Dependencies & build output
+node_modules/
+dist/
+coverage/
+
+# Runtime data (database, uploads, backups, cover cache) and local music
+data/
+music/
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Reference screenshots / scratch material
+screeny/
+*.log
+/test/.tmp/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp

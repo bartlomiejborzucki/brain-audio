@@ -1,0 +1,29 @@
+# Synology Container Manager → Projekt → Utwórz → wklej ten plik.
+# 1. Zamień OWNER na nazwę użytkownika/organizacji GitHub (małymi literami).
+# 2. Ustaw ścieżki /volume1/... na swoje udziały.
+# 3. `user:` = UID:GID użytkownika DSM, który ma prawo zapisu do katalogów config/cache
+#    (sprawdzisz przez SSH: `id nazwa_uzytkownika`; zwykle 1026:100).
+services:
+  brain-audio:
+    image: ghcr.io/OWNER/brain-audio:latest
+    container_name: brain-audio
+    restart: unless-stopped
+    init: true
+    user: "1026:100"
+    ports:
+      - "3000:3000"
+    environment:
+      TZ: Europe/Warsaw
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: zmien-mnie-od-razu
+      SCAN_INTERVAL_MIN: 60
+      BACKUP_KEEP: 14
+      # Za reverse proxy DSM (Panel sterowania → Portal logowania → Zaawansowane → Odwrotny serwer proxy):
+      TRUST_PROXY: "true"
+      COOKIE_SECURE: auto
+    volumes:
+      - /volume1/music:/music:ro
+      # Dodatkowe katalogi jako podkatalogi /music:
+      # - /volume2/audiobooki:/music/Audiobooki:ro
+      - /volume1/docker/brain-audio/config:/config
+      - /volume1/docker/brain-audio/cache:/cache
