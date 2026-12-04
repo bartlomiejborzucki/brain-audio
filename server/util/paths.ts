@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { badRequest } from '../types.ts';
 
@@ -16,6 +17,37 @@ export function resolveInRoot(root: string, rel: string): string {
   const abs = path.resolve(root, normalizeRel(rel));
   if (abs !== root && !abs.startsWith(root + path.sep)) throw badRequest('Nieprawidłowa ścieżka');
   return abs;
+}
+
+/** True when `p` is `root` itself or lies below it (both absolute and normalized). */
+export function isInside(root: string, p: string): boolean {
+  return p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+}
+
+const realRoots = new Map<string, string>();
+
+/** Real (symlink-free) path of a root directory, cached once it resolves. */
+export async function realRoot(root: string): Promise<string> {
+  let real = realRoots.get(root);
+  if (real === undefined) {
+    real = await fs.realpath(root);
+    realRoots.set(root, real);
+  }
+  return real;
+}
+
+/**
+ * Resolves symlinks of `abs` (a path already inside `root`) and returns the real path only when it
+ * still lies inside the real root. A symlink in the music library pointing elsewhere (e.g. to /config
+ * or /etc) is treated as missing, so nothing outside the library can be listed, scanned or streamed.
+ */
+export async function realPathInRoot(root: string, abs: string): Promise<string | null> {
+  try {
+    const [rootReal, real] = await Promise.all([realRoot(root), fs.realpath(abs)]);
+    return isInside(rootReal, real) ? real : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

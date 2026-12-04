@@ -20,7 +20,11 @@ LABEL org.opencontainers.image.title="Brain Audio" \
       org.opencontainers.image.description="Self-hosted lossless music player: groups, playlists, ratings, tags, PWA" \
       org.opencontainers.image.licenses="Apache-2.0"
 
-RUN apk upgrade --no-cache && apk add --no-cache tzdata
+# The runtime only needs `node`: drop the bundled package managers (npm, npx, corepack, yarn) so
+# their dependency trees cannot add vulnerabilities to the image.
+RUN apk upgrade --no-cache && apk add --no-cache tzdata \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 ENV NODE_ENV=production \
     PORT=3000 \

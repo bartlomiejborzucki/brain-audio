@@ -11,15 +11,20 @@ services:
     init: true
     user: "1026:100"
     ports:
+      # Za odwrotnym proxy DSM wystaw port tylko lokalnie: "127.0.0.1:3000:3000"
+      # (wtedy aplikacja jest dostępna wyłącznie przez HTTPS proxy).
       - "3000:3000"
     environment:
       TZ: Europe/Warsaw
       ADMIN_USERNAME: admin
-      ADMIN_PASSWORD: zmien-mnie-od-razu
+      # Ustaw własne hasło (min. 8 znaków). Przykładowe hasła z dokumentacji są odrzucane.
+      # Po pierwszym uruchomieniu zmienną można usunąć — hasło zmienia się w aplikacji (Profil).
+      ADMIN_PASSWORD: ""
       SCAN_INTERVAL_MIN: 60
       BACKUP_KEEP: 14
-      # Za reverse proxy DSM (Panel sterowania → Portal logowania → Zaawansowane → Odwrotny serwer proxy):
-      TRUST_PROXY: "true"
+      # Za reverse proxy DSM (Panel sterowania → Portal logowania → Zaawansowane → Odwrotny serwer proxy)
+      # ustaw "true": aplikacja ufa wtedy nagłówkom X-Forwarded-* tylko od proxy z sieci lokalnych/Dockera.
+      TRUST_PROXY: "false"
       COOKIE_SECURE: auto
     volumes:
       - /volume1/music:/music:ro

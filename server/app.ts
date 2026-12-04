@@ -31,8 +31,11 @@ const CSP = [
   "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
+  "form-action 'self'",
   "frame-ancestors 'self'",
 ].join('; ');
+
+const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
 
 export interface BuiltApp {
   app: FastifyInstance;
@@ -83,6 +86,11 @@ export async function buildApp(config: Config, opts: { db?: Db; logger?: boolean
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'same-origin');
     reply.header('X-Frame-Options', 'SAMEORIGIN');
+    reply.header('Permissions-Policy', PERMISSIONS_POLICY);
+    reply.header('Cross-Origin-Opener-Policy', 'same-origin');
+    reply.header('Cross-Origin-Resource-Policy', 'same-origin');
+    // Only meaningful (and only honoured by browsers) over HTTPS; behind a proxy this needs TRUST_PROXY.
+    if (req.protocol === 'https') reply.header('Strict-Transport-Security', 'max-age=31536000');
     const type = String(reply.getHeader('content-type') ?? '');
     if (type.startsWith('text/html')) reply.header('Content-Security-Policy', CSP);
     if (req.url.startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('Cache-Control', 'no-store');
@@ -106,7 +114,8 @@ export async function buildApp(config: Config, opts: { db?: Db; logger?: boolean
       preCompressed: true,
       // Look files up per request so a rebuilt web app never needs a server restart.
       wildcard: true,
-      index: false,
+      // Serve index.html for "/" (a bare directory request would otherwise be answered with 403).
+      index: 'index.html',
       cacheControl: false,
       setHeaders(res, file) {
         const rel = path.relative(config.webDir, file);

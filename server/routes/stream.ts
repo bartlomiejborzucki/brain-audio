@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { requireUser } from '../auth/session.ts';
 import type { Covers } from '../scanner/covers.ts';
 import { notFound, type AppContext } from '../types.ts';
-import { audioMime, resolveInRoot } from '../util/paths.ts';
+import { audioMime, realPathInRoot, resolveInRoot } from '../util/paths.ts';
 
 type Range = { start: number; end: number } | 'invalid' | null;
 
@@ -87,8 +87,10 @@ export async function streamRoutes(app: FastifyInstance, ctx: AppContext & { cov
         Number(req.params.id),
       );
       if (!t) throw notFound('Nie ma takiego utworu');
+      const file = await realPathInRoot(config.musicDir, resolveInRoot(config.musicDir, t.rel_path));
+      if (!file) throw notFound('Plik niedostępny');
       // Original bytes, never transcoded: lossless files stay lossless.
-      return sendFile(req, reply, resolveInRoot(config.musicDir, t.rel_path), audioMime(t.rel_path), 'private, max-age=604800');
+      return sendFile(req, reply, file, audioMime(t.rel_path), 'private, max-age=604800');
     },
   );
 

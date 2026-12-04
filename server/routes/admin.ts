@@ -8,7 +8,7 @@ import { requireAdmin, requireUser } from '../auth/session.ts';
 import { isIcon } from '../icons.ts';
 import { refreshFts } from '../search.ts';
 import { HttpError, badRequest, notFound, type AppContext } from '../types.ts';
-import { dirRange, isIgnoredName, normalizeRel, resolveInRoot } from '../util/paths.ts';
+import { dirRange, isIgnoredName, normalizeRel, realPathInRoot, resolveInRoot } from '../util/paths.ts';
 import type { LibraryCache } from './library.ts';
 import { sendFile } from './stream.ts';
 
@@ -256,7 +256,8 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext & { libr
     // ---- Music directory browser ----
     admin.get<{ Querystring: { path?: string } }>('/api/admin/dirs', async (req) => {
       const rel = normalizeRel(req.query.path ?? '');
-      const abs = resolveInRoot(config.musicDir, rel);
+      const abs = await realPathInRoot(config.musicDir, resolveInRoot(config.musicDir, rel));
+      if (!abs) throw notFound('Katalog niedostępny');
       let entries: fs.Dirent[];
       try {
         entries = await fsp.readdir(abs, { withFileTypes: true });
@@ -267,7 +268,11 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext & { libr
       for (const e of entries) {
         if (isIgnoredName(e.name)) continue;
         let isDir = e.isDirectory();
-        if (e.isSymbolicLink()) isDir = (await fsp.stat(path.join(abs, e.name)).catch(() => null))?.isDirectory() ?? false;
+        if (e.isSymbolicLink()) {
+          // Follow symlinks only while they stay inside the music library.
+          const target = await realPathInRoot(config.musicDir, path.join(abs, e.name));
+          isDir = !!target && ((await fsp.stat(target).catch(() => null))?.isDirectory() ?? false);
+        }
         if (!isDir) continue;
         const childRel = rel ? `${rel}/${e.name}` : e.name;
         const [lo, hi] = dirRange(childRel)!;

@@ -5,7 +5,7 @@ import { iconSvg } from '../icons.ts';
 import { weightedSample, RECENT_WINDOW_MS, type Candidate } from '../queue/weighted.ts';
 import { ftsQuery, refreshFts } from '../search.ts';
 import { badRequest, notFound, type AppContext } from '../types.ts';
-import { resolveInRoot } from '../util/paths.ts';
+import { realPathInRoot, resolveInRoot } from '../util/paths.ts';
 import {
   PLAYABLE,
   TRACK_COLS,
@@ -181,8 +181,10 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext & { li
     );
     if (!t) throw notFound('Nie ma takiego utworu');
     const file = { path: t.rel_path, size: t.size, modified: t.mtime, addedAt: t.added_at };
+    const abs = await realPathInRoot(config.musicDir, resolveInRoot(config.musicDir, t.rel_path));
+    if (!abs) return { file, error: 'Plik niedostępny' };
     try {
-      const meta = await parseFile(resolveInRoot(config.musicDir, t.rel_path), { duration: false, skipCovers: true });
+      const meta = await parseFile(abs, { duration: false, skipCovers: true });
       const { picture: _p, ...common } = meta.common;
       return {
         file,
@@ -202,7 +204,9 @@ export async function libraryRoutes(app: FastifyInstance, ctx: AppContext & { li
         common,
       };
     } catch (err) {
-      return { file, error: err instanceof Error ? err.message : String(err) };
+      // Parser errors can carry absolute server paths: log them, show a generic message.
+      req.log.warn({ err, track: t.rel_path }, 'Cannot read track metadata');
+      return { file, error: 'Nie udało się odczytać metadanych pliku' };
     }
   });
 

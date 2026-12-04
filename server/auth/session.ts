@@ -21,25 +21,33 @@ export function createSession(db: Db, userId: number, days: number): string {
   return token;
 }
 
-export function destroySession(db: Db, token: string): void {
-  db.run('DELETE FROM sessions WHERE token_hash = ?', hashToken(token));
-}
-
-export function destroyUserSessions(db: Db, userId: number, exceptToken?: string): void {
-  if (exceptToken) {
-    db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', userId, hashToken(exceptToken));
-  } else {
-    db.run('DELETE FROM sessions WHERE user_id = ?', userId);
-  }
-}
-
 // Avoid hitting the DB on every request for the same token: tiny TTL cache.
+// Every code path that deletes sessions must also drop them from here, or a revoked
+// token keeps working until its cache entry expires.
 interface CacheEntry {
   user: SessionUser;
   checkedAt: number;
 }
 const sessionCache = new Map<string, CacheEntry>();
 const CACHE_TTL = 30_000;
+
+export function destroySession(db: Db, token: string): void {
+  const hash = hashToken(token);
+  db.run('DELETE FROM sessions WHERE token_hash = ?', hash);
+  sessionCache.delete(hash);
+}
+
+export function destroyUserSessions(db: Db, userId: number, exceptToken?: string): void {
+  const keep = exceptToken ? hashToken(exceptToken) : null;
+  if (keep) {
+    db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', userId, keep);
+  } else {
+    db.run('DELETE FROM sessions WHERE user_id = ?', userId);
+  }
+  for (const [hash, entry] of sessionCache) {
+    if (entry.user.id === userId && hash !== keep) sessionCache.delete(hash);
+  }
+}
 
 export function invalidateSessionCache(): void {
   sessionCache.clear();
@@ -76,8 +84,20 @@ export function pruneSessions(db: Db): void {
   db.run('DELETE FROM sessions WHERE expires_at < ?', Date.now());
 }
 
+/**
+ * True when the client reached us over HTTPS. Besides the trusted-proxy protocol, an
+ * `X-Forwarded-Proto: https` header is honoured even from untrusted peers: it can only make
+ * the cookie stricter (Secure), so a spoofed value hurts nobody but the spoofer.
+ */
+function isHttps(req: FastifyRequest): boolean {
+  if (req.protocol === 'https') return true;
+  const fwd = req.headers['x-forwarded-proto'];
+  const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0]?.trim().toLowerCase();
+  return first === 'https';
+}
+
 export function setSessionCookie(ctx: AppContext, req: FastifyRequest, reply: FastifyReply, token: string) {
-  const secure = ctx.config.cookieSecure === 'auto' ? req.protocol === 'https' : ctx.config.cookieSecure;
+  const secure = ctx.config.cookieSecure === 'auto' ? isHttps(req) : ctx.config.cookieSecure;
   reply.setCookie(SESSION_COOKIE, token, {
     path: '/',
     httpOnly: true,
@@ -104,15 +124,21 @@ export async function requireAdmin(req: FastifyRequest): Promise<void> {
   if (req.user.role !== 'admin') throw new HttpError(403, 'Brak uprawnień');
 }
 
-/** Simple in-memory brute-force guard for the login endpoint. */
-export class LoginLimiter {
+/**
+ * Fixed-window failure counter (in memory) used to throttle password guessing.
+ * Expired entries are pruned and, past `capacity`, the oldest are evicted one by one — the map
+ * is never wiped wholesale, so flooding it with junk keys cannot reset someone else's counter.
+ */
+export class RateLimiter {
   private attempts = new Map<string, { count: number; first: number }>();
   private readonly max: number;
   private readonly windowMs: number;
+  private readonly capacity: number;
 
-  constructor(max = 8, windowMs = 15 * 60_000) {
+  constructor(max: number, windowMs = 15 * 60_000, capacity = 50_000) {
     this.max = max;
     this.windowMs = windowMs;
+    this.capacity = capacity;
   }
 
   check(key: string): boolean {
@@ -128,12 +154,63 @@ export class LoginLimiter {
   fail(key: string): void {
     const now = Date.now();
     const a = this.attempts.get(key);
-    if (!a || now - a.first > this.windowMs) this.attempts.set(key, { count: 1, first: now });
-    else a.count++;
-    if (this.attempts.size > 10_000) this.attempts.clear();
+    if (a && now - a.first <= this.windowMs) {
+      a.count++;
+      return;
+    }
+    // Re-insert so the map's insertion order stays "oldest window first".
+    this.attempts.delete(key);
+    this.attempts.set(key, { count: 1, first: now });
+    if (this.attempts.size > this.capacity) this.prune(now);
   }
 
   reset(key: string): void {
     this.attempts.delete(key);
+  }
+
+  get size(): number {
+    return this.attempts.size;
+  }
+
+  private prune(now: number): void {
+    for (const [key, a] of this.attempts) {
+      if (now - a.first > this.windowMs) this.attempts.delete(key);
+    }
+    for (const key of this.attempts.keys()) {
+      if (this.attempts.size <= this.capacity) break;
+      this.attempts.delete(key);
+    }
+  }
+}
+
+/**
+ * Login throttling on three levels: one client guessing one account, one client spraying
+ * many accounts, and many clients (or a spoofed client address) hammering one account.
+ */
+export class LoginLimiter {
+  private readonly perClientUser = new RateLimiter(8);
+  private readonly perClient = new RateLimiter(30);
+  private readonly perUser = new RateLimiter(50);
+
+  private keys(ip: string, username: string) {
+    const user = username.toLowerCase();
+    return { clientUser: `${ip}|${user}`, client: ip, user };
+  }
+
+  check(ip: string, username: string): boolean {
+    const k = this.keys(ip, username);
+    return this.perClientUser.check(k.clientUser) && this.perClient.check(k.client) && this.perUser.check(k.user);
+  }
+
+  fail(ip: string, username: string): void {
+    const k = this.keys(ip, username);
+    this.perClientUser.fail(k.clientUser);
+    this.perClient.fail(k.client);
+    this.perUser.fail(k.user);
+  }
+
+  /** After a successful login only the client+account counter is cleared; the wider ones keep counting. */
+  succeed(ip: string, username: string): void {
+    this.perClientUser.reset(this.keys(ip, username).clientUser);
   }
 }

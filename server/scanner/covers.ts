@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { parseFile, selectCover } from 'music-metadata';
 import type { Db } from '../db/db.ts';
-import { resolveInRoot } from '../util/paths.ts';
+import { realPathInRoot, resolveInRoot } from '../util/paths.ts';
 
 const FOLDER_IMAGES = ['cover', 'folder', 'front', 'album', 'artwork'];
 const IMAGE_EXT: Record<string, string> = {
@@ -80,7 +80,9 @@ export class Covers {
         }
       }
       try {
-        const meta = await parseFile(resolveInRoot(this.musicDir, t.rel_path), { duration: false });
+        const abs = await realPathInRoot(this.musicDir, resolveInRoot(this.musicDir, t.rel_path));
+        if (!abs) return null;
+        const meta = await parseFile(abs, { duration: false });
         const pic = selectCover(meta.common.picture);
         if (pic && pic.data.length > 0) {
           const mime = pic.format.toLowerCase().startsWith('image/') ? pic.format.toLowerCase() : `image/${pic.format.toLowerCase()}`;
@@ -108,12 +110,15 @@ export class Covers {
     if (this.dirImageCache.has(relDir)) return this.dirImageCache.get(relDir)!;
     let found: string | null = null;
     try {
-      const abs = resolveInRoot(this.musicDir, relDir);
-      const entries = await fs.readdir(abs);
-      const images = entries.filter((e) => IMAGE_EXT[path.extname(e).toLowerCase()]);
-      const preferred = images.find((e) => FOLDER_IMAGES.includes(path.parse(e).name.toLowerCase()));
-      const pick = preferred ?? (images.length === 1 ? images[0] : undefined);
-      if (pick) found = path.join(abs, pick);
+      const abs = await realPathInRoot(this.musicDir, resolveInRoot(this.musicDir, relDir));
+      if (abs) {
+        const entries = await fs.readdir(abs);
+        const images = entries.filter((e) => IMAGE_EXT[path.extname(e).toLowerCase()]);
+        const preferred = images.find((e) => FOLDER_IMAGES.includes(path.parse(e).name.toLowerCase()));
+        const pick = preferred ?? (images.length === 1 ? images[0] : undefined);
+        // The image itself may be a symlink too.
+        if (pick) found = await realPathInRoot(this.musicDir, path.join(abs, pick));
+      }
     } catch {
       found = null;
     }

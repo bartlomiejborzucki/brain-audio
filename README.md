@@ -67,10 +67,10 @@ Przykładowe pliki compose: [`docker-compose.yml`](docker-compose.yml) (budowani
 
 | Zmienna | Domyślnie | Opis |
 |---|---|---|
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / — | pierwszy administrator (tylko przy pustej bazie) |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `admin` / — | pierwszy administrator (tylko przy pustej bazie; przykładowe hasła z dokumentacji są odrzucane, po starcie zmienną można usunąć) |
 | `SCAN_INTERVAL_MIN` | `60` | co ile minut przyrostowy skan biblioteki (0 = tylko przy starcie i ręcznie) |
 | `BACKUP_KEEP` | `7` | ile dziennych kopii bazy trzymać |
-| `TRUST_PROXY` | `false` | `true` za reverse proxy (Synology, nginx, Traefik) |
+| `TRUST_PROXY` | `false` | za reverse proxy (Synology, nginx, Traefik): `true` = ufaj proxy z adresów lokalnych/Dockera (loopback, 10/8, 172.16/12, 192.168/16) albo lista adresów/CIDR proxy, np. `172.18.0.1` |
 | `COOKIE_SECURE` | `auto` | ciasteczko `Secure` przy HTTPS; `true`/`false` wymusza |
 | `SESSION_DAYS` | `30` | ważność logowania |
 | `MISSING_PURGE_DAYS` | `30` | po ilu dniach usunąć z bazy utwory, których pliki zniknęły (oceny zostają do tego czasu) |
@@ -89,7 +89,8 @@ Przykładowe pliki compose: [`docker-compose.yml`](docker-compose.yml) (budowani
 3. *Container Manager → Projekt → Utwórz*, wklej `docker-compose.synology.yml`
    (popraw `OWNER`, ścieżki, `user:` i hasło administratora).
 4. Opcjonalnie: *Panel sterowania → Portal logowania → Zaawansowane → Odwrotny serwer proxy*
-   z HTTPS na port 3000 (`TRUST_PROXY=true`) — wymagane, by instalować PWA na telefonie.
+   z HTTPS na port 3000 (`TRUST_PROXY=true`) — wymagane, by instalować PWA na telefonie. Wtedy najlepiej
+   wystawić port tylko lokalnie (`127.0.0.1:3000:3000`), żeby nikt nie omijał proxy i HTTPS.
 
 Obraz budowany jest domyślnie dla `linux/amd64` (Synology z procesorem Intel/AMD). Dla modeli ARM
 ustaw w repozytorium zmienną `DOCKER_PLATFORMS=linux/amd64,linux/arm64`.
@@ -124,7 +125,9 @@ Gotowy plik: [`deploy/dockhand/compose.yaml`](deploy/dockhand/compose.yaml)
    `ADMIN_PASSWORD` oznacz jako sekret (trafi do bazy Dockhand, nie do pliku). Zmienne z edytora mają
    najwyższy priorytet.
 4. Zaznacz **Deploy now / Wdróż teraz** i kliknij **Create / Utwórz**. Aplikacja wstanie na porcie `PORT`
-   (domyślnie 3000).
+   (domyślnie 3000). Stack zakłada reverse proxy (DSM, nginx, Traefik) przed aplikacją, dlatego domyślnie
+   `TRUST_PROXY=true`. Gdy proxy łączy się z `localhost`, ustaw `PORT=127.0.0.1:<port>` — wtedy port
+   nie jest dostępny z sieci z pominięciem proxy i HTTPS.
 
 **Aktualizacja:** ręcznie z GUI Dockhand — ponowne wdrożenie stacka z zaznaczonym *Re-pull images*
 pobiera najnowszy obraz `latest` i restartuje kontener. Baza i ustawienia zostają w `CONFIG_PATH`.
@@ -172,10 +175,16 @@ test/              testy Vitest + małe pliki audio (fixtures)
 
 ## Bezpieczeństwo
 
-- Hasła: scrypt; sesje: losowy token w ciasteczku `HttpOnly`/`SameSite=Lax` (w bazie tylko hash).
+- Hasła: scrypt (parametry na poziomie zaleceń OWASP; starsze hashe są przeliczane przy logowaniu);
+  sesje: losowy token w ciasteczku `HttpOnly`/`SameSite=Lax`, `Secure` przy HTTPS (w bazie tylko hash).
+  Wylogowanie, zmiana hasła i blokada konta unieważniają sesje natychmiast.
 - Ochrona CSRF: każde żądanie zmieniające dane wymaga nagłówka aplikacji.
-- Limit prób logowania, nagłówki CSP / `nosniff` / `X-Frame-Options`.
-- Muzyka montowana tylko do odczytu; wszystkie ścieżki walidowane względem `/music`.
+- Limity prób logowania (klient + konto, klient, konto) i zmiany hasła. Adres klienta z `X-Forwarded-For`
+  jest brany tylko od zaufanego proxy (`TRUST_PROXY`), więc nagłówka nie da się podrobić.
+- Nagłówki: CSP, HSTS (przy HTTPS), `nosniff`, `X-Frame-Options`, `Permissions-Policy`, COOP/CORP.
+- Muzyka montowana tylko do odczytu; wszystkie ścieżki walidowane względem `/music`, a dowiązania
+  symboliczne prowadzące poza `/music` są ignorowane (skan, przeglądarka katalogów, stream, okładki).
+  Kolejne katalogi montuj jako `/music/Nazwa`, nie przez symlink.
 
 ## Licencja
 

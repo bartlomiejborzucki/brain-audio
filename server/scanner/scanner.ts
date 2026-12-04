@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parseFile } from 'music-metadata';
 import type { Db } from '../db/db.ts';
 import { refreshFts } from '../search.ts';
-import { AUDIO_MIME, isIgnoredName } from '../util/paths.ts';
+import { AUDIO_MIME, isIgnoredName, isInside, realRoot } from '../util/paths.ts';
 
 export interface ScanStatus {
   running: boolean;
@@ -184,7 +184,8 @@ export class Scanner {
       const toRead: FileInfo[] = [];
       const revived: number[] = [];
 
-      for await (const file of this.walk(this.musicDir, '', new Set())) {
+      const rootReal = await realRoot(this.musicDir);
+      for await (const file of this.walk(this.musicDir, '', new Set(), rootReal)) {
         s.filesSeen++;
         seen.add(file.rel);
         const prev = existing.get(file.rel);
@@ -316,11 +317,19 @@ export class Scanner {
     });
   }
 
-  private async *walk(abs: string, rel: string, visited: Set<string>): AsyncGenerator<FileInfo> {
+  /**
+   * Walks the library following symlinks, but only while their targets stay inside the (real)
+   * music root — a link to /config, /etc or another mount must not end up streamable.
+   */
+  private async *walk(abs: string, rel: string, visited: Set<string>, rootReal: string): AsyncGenerator<FileInfo> {
     let real: string;
     try {
       real = await fs.realpath(abs);
     } catch {
+      return;
+    }
+    if (!isInside(rootReal, real)) {
+      this.log.warn({ dir: rel }, 'Skipping symlink that points outside the music directory');
       return;
     }
     if (visited.has(real)) return; // symlink loop guard
@@ -345,6 +354,11 @@ export class Scanner {
           const st = await fs.stat(childAbs);
           isDir = st.isDirectory();
           isFile = st.isFile();
+          // Directories are checked when walked; files right here.
+          if (isFile && !isInside(rootReal, await fs.realpath(childAbs))) {
+            this.log.warn({ file: childRel }, 'Skipping symlink that points outside the music directory');
+            continue;
+          }
         } catch {
           continue;
         }
@@ -362,7 +376,7 @@ export class Scanner {
     }
     subdirs.sort();
     for (const name of subdirs) {
-      yield* this.walk(path.join(abs, name), rel ? `${rel}/${name}` : name, visited);
+      yield* this.walk(path.join(abs, name), rel ? `${rel}/${name}` : name, visited, rootReal);
     }
   }
 }

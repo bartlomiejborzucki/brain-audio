@@ -5,6 +5,10 @@ on:
   push:
     branches: [master]
 
+# Third-party actions are pinned to commit SHAs (tags can be moved); the comment names the release.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -21,7 +25,7 @@ jobs:
           git -c http.extraheader="AUTHORIZATION: basic ${AUTH}" fetch -q --no-tags --depth=1 origin "$GITHUB_SHA"
           git checkout -q --detach FETCH_HEAD
           git log -1 --format='Checked out %H'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm

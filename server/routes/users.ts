@@ -157,7 +157,7 @@ export async function ensureAdmin(ctx: AppContext, log: { info: (m: string) => v
   }
   const err = validateUsername(config.adminUsername) ?? validatePassword(config.adminPassword);
   if (err) {
-    log.warn(`Nie utworzono administratora: ${err}`);
+    log.warn(`Nie utworzono administratora (ADMIN_USERNAME / ADMIN_PASSWORD): ${err}`);
     return;
   }
   db.run(
@@ -166,5 +166,7 @@ export async function ensureAdmin(ctx: AppContext, log: { info: (m: string) => v
     await hashPassword(config.adminPassword),
     Date.now(),
   );
-  log.info(`Utworzono administratora "${config.adminUsername}".`);
+  log.info(
+    `Utworzono administratora "${config.adminUsername}". Zmienną ADMIN_PASSWORD można już usunąć z konfiguracji kontenera.`,
+  );
 }
