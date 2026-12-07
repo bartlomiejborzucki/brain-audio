@@ -119,7 +119,7 @@
           <button type="button" class="tile" onclick={() => playList(l)} disabled={l.trackCount === 0}>
             <TileArt bgImage={l.bgImage} gradient={l.gradient ?? group.gradient} seed={l.id} />
             <span class="veil"></span>
-            <span class="icon"><SvgIcon svg={l.iconSvg} size={30} /></span>
+            <span class="icon"><SvgIcon svg={l.iconSvg} size={24} /></span>
             <span class="name">{l.name}</span>
             <span class="count">{l.trackCount} {plural(l.trackCount, 'utwór', 'utwory', 'utworów')}</span>
           </button>
@@ -128,12 +128,12 @@
           {#if favCount}
             <TileArt bgImage={null} gradient="rose" seed={group.id + 1000} />
             <span class="veil"></span>
-            <span class="icon"><Heart size={30} /></span>
+            <span class="icon"><Heart size={24} /></span>
             <span class="name">{group.name} · ulubione</span>
             <span class="count">{favCount} {plural(favCount, 'utwór', 'utwory', 'utworów')}</span>
           {:else}
             <span class="empty-fav">
-              <span class="heart"><Heart size={36} /></span>
+              <span class="heart"><Heart size={24} /></span>
               <strong>Brak ulubionych w „{group.name}”</strong>
               <span>Oznacz utwory sercem, aby trafiły tutaj.</span>
             </span>
@@ -211,14 +211,14 @@
   }
   .grid {
     display: grid;
-    /* At most 3 columns, like the reference design; fewer on narrow screens. */
-    grid-template-columns: repeat(auto-fill, minmax(max(240px, calc((100% - 32px) / 3)), 1fr));
-    gap: 16px;
+    /* Compact tiles: ~7 columns on a 1920px screen, three rows above the fold. */
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
   }
   .tile {
     position: relative;
-    aspect-ratio: 4 / 3;
-    border-radius: 16px;
+    aspect-ratio: 3 / 2;
+    border-radius: 14px;
     overflow: hidden;
     border: 1px solid var(--line);
     text-align: left;
@@ -243,17 +243,17 @@
   }
   .icon {
     position: absolute;
-    top: 22px;
-    left: 24px;
+    top: 14px;
+    left: 16px;
     color: #fff;
     filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.5));
   }
   .name {
     position: absolute;
-    left: 24px;
-    right: 20px;
-    bottom: 38px;
-    font-size: 1.6rem;
+    left: 16px;
+    right: 14px;
+    bottom: 32px;
+    font-size: 1.2rem;
     font-weight: 700;
     color: #fff;
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
@@ -261,9 +261,9 @@
   }
   .count {
     position: absolute;
-    left: 24px;
-    bottom: 16px;
-    font-size: 0.85rem;
+    left: 16px;
+    bottom: 12px;
+    font-size: 0.8rem;
     color: rgba(255, 255, 255, 0.8);
   }
   .fav.none {
@@ -282,20 +282,23 @@
     color: #fff;
   }
   .empty-fav strong {
-    font-size: 1.25rem;
+    font-size: 1rem;
+  }
+  .empty-fav span:last-child {
+    font-size: 0.85rem;
   }
   .empty-fav span:last-child {
     color: rgba(255, 255, 255, 0.75);
   }
   .heart {
-    width: 76px;
-    height: 76px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
     display: grid;
     place-items: center;
-    border: 3px solid #9b6cff;
+    border: 2px solid #9b6cff;
     background: rgba(255, 255, 255, 0.08);
-    margin-bottom: 6px;
+    margin-bottom: 2px;
   }
   .side {
     min-height: 0;
@@ -327,23 +330,25 @@
       font-size: 1.3rem;
     }
     .grid {
-      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
     }
     .tile {
-      aspect-ratio: 1;
+      aspect-ratio: 4 / 3;
     }
     .name {
-      font-size: 1.2rem;
-      left: 16px;
-      bottom: 34px;
+      font-size: 1.05rem;
+      left: 12px;
+      bottom: 28px;
     }
     .count {
-      left: 16px;
+      left: 12px;
+      bottom: 10px;
+      font-size: 0.75rem;
     }
     .icon {
-      top: 14px;
-      left: 16px;
+      top: 10px;
+      left: 12px;
     }
   }
 </style>
